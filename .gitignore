@@ -1,0 +1,13 @@
+# Never commit raw AWS access logs, screenshots with identities, or runtime keys.
+evidence/private/
+week14-evidence/
+data/runtime-config.json
+**/runtime-config.json
+.env
+.env.*
+*.pem
+.aws/
+dist/
+__pycache__/
+*.pyc
+.DS_Store
