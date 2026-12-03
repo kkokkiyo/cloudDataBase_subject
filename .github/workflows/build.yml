@@ -72,12 +72,17 @@ jobs:
         run: |
           python3 -m pip install boto3 cfn-lint
           python3 -m unittest discover -s coursework/tests -p 'test_*.py'
+          python3 coursework/backend/seed.py --data coursework/patch/public/data/portfolio.json --check-only
+          cfn-lint coursework/infra/week12.yaml
           cfn-lint coursework/infra/week13.yaml
       - name: Validate Week14 monitoring and cleanup script syntax
         run: |
           python3 -m py_compile coursework/infra/monitor-week14.py
           python3 -m py_compile coursework/infra/capture-aws-evidence.py
           bash -n coursework/infra/delete-week14.sh
+          bash -n coursework/infra/capture-all-no-delete.sh
+          bash -n coursework/infra/verify-week13.sh
+          bash -n coursework/infra/deploy-week13.sh
       - name: Capture and test local preview (NOT live AWS)
         run: |
           mkdir -p coursework/ci-evidence
@@ -108,5 +113,5 @@ jobs:
         with:
           name: portfolio-dist
           path: portfolio/dist
-          retention-days: 14
+          retention-days: 90
           if-no-files-found: error
