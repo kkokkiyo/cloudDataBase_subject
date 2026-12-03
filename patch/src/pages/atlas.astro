@@ -14,7 +14,7 @@ import Base from '../layouts/Base.astro';
     const NS='http://www.w3.org/2000/svg';
     const elem=(name,text)=>{const n=document.createElement(name);n.textContent=text||'';return n;};
     const se=(name,attrs)=>{const n=document.createElementNS(NS,name);Object.entries(attrs).forEach(([k,v])=>n.setAttribute(k,v));return n;};
-    let projects=[],skills=[],active=null;
+    let projects=[],skills=[],active=null,apiBase='',allowedFromApi=null,requestToken=0,apiStatus='정적 데이터 모드';
     function node(x,y,label,project,selected,callback) {
       const g=se('g',{tabindex:'0',role:'button','aria-label':label,opacity:selected?1:0.2,style:'cursor:pointer'});
       g.append(se('circle',{cx:x,cy:y,r:project?41:28,fill:project?'#2464a1':'#cfe5fa',stroke:'#749fc4'}));
@@ -23,10 +23,10 @@ import Base from '../layouts/Base.astro';
       g.onclick=callback;g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();callback();}};$('graph').append(g);
     }
     function render(){
-      const filtered=projects.filter(p=>!active||p.skills.includes(active));
-      $('count').textContent='('+filtered.length+')';$('status').textContent=active?'선택한 기술: '+skills.find(s=>s.skill_id===active).name:'전체 기술과 프로젝트 표시';
+      const filtered=projects.filter(p=>(!active||p.skills.includes(active))&&(!allowedFromApi||allowedFromApi.has(p.project_id)));
+      $('count').textContent='('+filtered.length+')';$('status').textContent=(active?'선택한 기술: '+skills.find(s=>s.skill_id===active).name:'전체 기술과 프로젝트 표시')+' · '+apiStatus;
       const filters=$('filters');filters.replaceChildren();
-      skills.forEach(s=>{const b=elem('button',s.name);b.type='button';b.className='filter';b.setAttribute('aria-pressed',s.skill_id===active?'true':'false');b.onclick=()=>{active=active===s.skill_id?null:s.skill_id;render();};filters.append(b);});
+      skills.forEach(s=>{const b=elem('button',s.name);b.type='button';b.className='filter';b.setAttribute('aria-pressed',s.skill_id===active?'true':'false');b.onclick=()=>selectSkill(active===s.skill_id?null:s.skill_id);filters.append(b);});
       const cards=$('cards');cards.replaceChildren();
       filtered.forEach(p=>{const article=elem('article');article.className='card';
         article.append(elem('small',p.field+' · '+p.period),elem('h3',p.title),elem('p',p.summary),elem('p','담당: '+p.role));
@@ -38,9 +38,30 @@ import Base from '../layouts/Base.astro';
       const sp=new Map(skills.map((s,i)=>[s.skill_id,{x:50+(i%4)*178,y:260+Math.floor(i/4)*90}]));
       projects.forEach(p=>p.skills.forEach(sid=>{const a=pp.get(p.project_id),b=sp.get(sid);if(b)g.append(se('line',{x1:a.x,y1:a.y+41,x2:b.x,y2:b.y-28,stroke:'#a8c4e1','stroke-width':2,opacity:!active||active===sid?1:.15}));}));
       projects.forEach(p=>{const a=pp.get(p.project_id);node(a.x,a.y,p.title,true,filtered.includes(p),()=>location.href=p.detail_url);});
-      skills.forEach(s=>{const a=sp.get(s.skill_id);node(a.x,a.y,s.skill_id.toUpperCase(),false,!active||active===s.skill_id,()=>{active=active===s.skill_id?null:s.skill_id;render();});});
+      skills.forEach(s=>{const a=sp.get(s.skill_id);node(a.x,a.y,s.skill_id.toUpperCase(),false,!active||active===s.skill_id,()=>selectSkill(active===s.skill_id?null:s.skill_id));});
     }
-    $('clear').onclick=()=>{active=null;render();};
+    async function selectSkill(skillId){
+      const token=++requestToken;
+      active=skillId;
+      allowedFromApi=null;
+      render();
+      if(!apiBase||!skillId)return;
+      try{
+        const response=await fetch(apiBase+'/graph?skill_id='+encodeURIComponent(skillId));
+        if(!response.ok)throw Error('HTTP '+response.status);
+        const payload=await response.json();
+        if(token!==requestToken)return;
+        allowedFromApi=new Set((payload.edges||[]).map(edge=>edge.project_id));
+        apiStatus='AWS DynamoDB GSI 조회 성공';
+      }catch(e){
+        if(token!==requestToken)return;
+        allowedFromApi=null;
+        apiStatus='AWS GSI 조회 실패, 로컬 관계만 표시';
+      }
+      render();
+    }
+
+    $('clear').onclick=()=>selectSkill(null);
     async function loadData(){
       const sample=await fetch('/data/portfolio.json').then(r=>r.json());
       try {
@@ -52,8 +73,8 @@ import Base from '../layouts/Base.astro';
         const byProject=new Map();
         for(const edge of g.edges||[]){const list=byProject.get(edge.project_id)||[];list.push(edge.skill_id);byProject.set(edge.project_id,list);}
         projects=(p.projects||[]).map(item=>({...item,skills:byProject.get(item.project_id)||[]}));
-        skills=g.skills||[];render();$('status').textContent+=' · AWS DynamoDB 연동';
-      }catch(e){projects=sample.projects;skills=sample.skills;render();$('status').textContent+=' · 정적 데이터 모드';}
+        skills=g.skills||[];apiBase=base;apiStatus='AWS DynamoDB 연동';render();
+      }catch(e){projects=sample.projects;skills=sample.skills;apiBase='';apiStatus='정적 데이터 모드';render();}
     }
     loadData().catch(e=>$('error').textContent='데이터 로딩 실패: '+e.message);
   })();
