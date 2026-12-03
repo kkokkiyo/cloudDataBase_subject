@@ -1,0 +1,36 @@
+---
+import Base from '../layouts/Base.astro';
+import { SITE } from '../consts';
+---
+<Base title="Contact" description="연구 협업, 이력서 및 프로젝트 문의">
+  <section class="py-12">
+    <p class="text-xs font-semibold uppercase tracking-widest text-accent">CONTACT / S05</p>
+    <h1 class="mt-3 text-3xl font-bold">연구·개발 협업 문의</h1>
+    <p class="mt-4 max-w-2xl leading-8 text-zinc-600 dark:text-zinc-400">
+      AI·HCI·접근성 연구와 프로젝트에 대해 더 궁금하다면, 상세 개발 기록과 시연 영상을 확인한 후 이메일로 연락할 수 있습니다.
+    </p>
+  </section>
+  <section aria-label="연락 및 관련 자료" class="grid gap-4 sm:grid-cols-2">
+    <a class="rounded-2xl border border-zinc-200 p-6 hover:border-accent dark:border-zinc-800" href={`mailto:${SITE.email}`}>
+      <h2 class="text-lg font-semibold">Email</h2>
+      <p class="mt-2 break-all text-sm text-accent">{SITE.email}</p>
+      <p class="mt-2 text-sm text-zinc-500">협업 제안 및 프로젝트 문의</p>
+    </a>
+    <a class="rounded-2xl border border-zinc-200 p-6 hover:border-accent dark:border-zinc-800" href={SITE.github} target="_blank" rel="noopener noreferrer">
+      <h2 class="text-lg font-semibold">GitHub</h2>
+      <p class="mt-2 text-sm text-accent">{SITE.github}</p>
+      <p class="mt-2 text-sm text-zinc-500">개발 저장소 및 관련 자료</p>
+    </a>
+    <a class="rounded-2xl border border-zinc-200 p-6 hover:border-accent dark:border-zinc-800" href="/cv/">
+      <h2 class="text-lg font-semibold">Resume / CV</h2>
+      <p class="mt-2 text-sm text-accent">이력서 열기 · 인쇄 및 PDF 저장</p>
+      <p class="mt-2 text-sm text-zinc-500">연구 경험·기술·수상 내역</p>
+    </a>
+    <a class="rounded-2xl border border-zinc-200 p-6 hover:border-accent dark:border-zinc-800" href="/atlas/">
+      <h2 class="text-lg font-semibold">Research Atlas</h2>
+      <p class="mt-2 text-sm text-accent">프로젝트·기술 관계 확인</p>
+      <p class="mt-2 text-sm text-zinc-500">관심 분야별 프로젝트 탐색</p>
+    </a>
+  </section>
+  <p class="mt-10 text-sm text-zinc-500">방명록을 이용하려면 <a class="text-accent underline" href="/guestbook/">Guestbook</a>으로 이동하세요. 공개 입력에는 비밀번호 및 민감정보를 남기지 마세요.</p>
+</Base>
