@@ -57,7 +57,7 @@ try {
   });
   await visit('guestbook-ui', '/guestbook/', async () => {
     await page.locator('#guestbook-form').waitFor();
-    await page.locator('#entries').waitFor();
+    await page.locator('#entries').waitFor({ state: 'attached' });
   });
   report.finishedAt = new Date().toISOString();
   report.success = true;
