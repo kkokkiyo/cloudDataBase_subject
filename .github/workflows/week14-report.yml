@@ -1,0 +1,35 @@
+name: Create Week14 coursework DOCX draft
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/week14-quiz-essay.md'
+      - 'docs/week14-operations-report.md'
+      - '.github/workflows/week14-report.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  document:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pandoc
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y pandoc
+      - name: Assemble Week14 submission draft
+        run: |
+          mkdir -p output
+          cat docs/week14-quiz-essay.md > output/combined-report.md
+          printf '\n\n---\n\n' >> output/combined-report.md
+          cat docs/week14-operations-report.md >> output/combined-report.md
+          pandoc output/combined-report.md --from=gfm --to=docx --toc --toc-depth=2 --metadata=lang:ko-KR -o output/CloudDatabase_Week14_Submission_DRAFT.docx
+          test -s output/CloudDatabase_Week14_Submission_DRAFT.docx
+      - name: Upload Word report draft
+        uses: actions/upload-artifact@v4
+        with:
+          name: week14-report-docx-draft
+          path: output/CloudDatabase_Week14_Submission_DRAFT.docx
+          retention-days: 14
+          if-no-files-found: error
