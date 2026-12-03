@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout coursework repository
         uses: actions/checkout@v7
@@ -78,17 +78,14 @@ jobs:
           python3 -m py_compile coursework/infra/monitor-week14.py
           python3 -m py_compile coursework/infra/capture-aws-evidence.py
           bash -n coursework/infra/delete-week14.sh
-      - name: Capture actual local build preview images (NOT AWS console evidence)
-        continue-on-error: true
+      - name: Capture and test local preview (NOT live AWS)
         run: |
           mkdir -p coursework/ci-evidence
           printf 'GitHub SHA: %s\nUTC: %s\nOrigin: local GitHub Actions preview, NOT deployed AWS\n' "${GITHUB_SHA}" "$(date -u +%FT%TZ)" > coursework/ci-evidence/provenance.txt
           python3 -m http.server 4173 --directory portfolio/dist > coursework/ci-evidence/preview-server.log 2>&1 &
-          sleep 2
-          npx --yes playwright@1.56.1 install chromium --with-deps
-          for page in atlas pipeline research contact guestbook; do
-            npx --yes playwright@1.56.1 screenshot --browser chromium --viewport-size="1280,900" --wait-for-timeout=1400 --full-page "http://127.0.0.1:4173/$page/" "coursework/ci-evidence/ci-preview-$page.png"
-          done
+          npm install --no-save --package-lock=false --prefix coursework playwright@1.56.1
+          ./coursework/node_modules/.bin/playwright install chromium --with-deps
+          node coursework/ci/capture-preview.mjs
       - name: Check existing public CloudFront URL (HTTP status only)
         if: always()
         continue-on-error: true
