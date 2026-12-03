@@ -21,33 +21,31 @@ try {
     await page.getByRole('link', { name: 'Research Atlas' }).first().waitFor();
   });
   await visit('atlas', '/atlas/', async () => {
-    await page.locator('#count').getByText('(3)').waitFor({ timeout: 8000 });
+    await page.waitForFunction(() => document.querySelector('#count')?.textContent?.trim() === '(3)', { timeout: 8000 });
     await page.locator('#cards .card').first().waitFor();
     const buttons = await page.locator('#filters button').count();
     if (buttons < 8) throw new Error('Expected at least eight skill filters');
   });
   await visit('atlas-filter', '/atlas/', async () => {
-    await page.locator('#count').getByText('(3)').waitFor({ timeout: 8000 });
+    await page.waitForFunction(() => document.querySelector('#count')?.textContent?.trim() === '(3)', { timeout: 8000 });
     await page.locator('#filters button').filter({ hasText: 'HCI' }).click();
     const count = await page.locator('#count').innerText();
     if (count !== '(2)') throw new Error('HCI filtering failed: ' + count);
-    await page.locator('#status').getByText('HCI', { exact: false }).waitFor();
+    await page.waitForFunction(() => document.querySelector('#status')?.textContent?.includes('HCI'));
   });
   await visit('dot-pacman-replay', '/pipeline/?project=dot-pacman', async () => {
-    await page.locator('#title').getByText('게임 원본 입력').waitFor({ timeout: 8000 });
+    await page.waitForFunction(() => document.querySelector('#title')?.textContent?.trim() === '게임 원본 입력');
     await page.locator('#steps button').nth(1).click();
     await page.locator('#media-asset img').waitFor();
-    if (!(await page.locator('#media-asset img').evaluate(img => img.complete && img.naturalWidth > 0)))
-      throw new Error('Original object detection image not loaded');
+    await page.waitForFunction(() => { const img=document.querySelector('#media-asset img'); return img?.complete && img.naturalWidth>0; });
   });
   await visit('dot-pacman-tactile', '/pipeline/?project=dot-pacman', async () => {
     await page.locator('#title').getByText('게임 원본 입력').waitFor({ timeout: 8000 });
     await page.locator('#steps button').nth(3).click();
-    if (!(await page.locator('#media-asset img').evaluate(img => img.complete && img.naturalWidth > 0)))
-      throw new Error('Original tactile render image not loaded');
+    await page.waitForFunction(() => { const img=document.querySelector('#media-asset img'); return img?.complete && img.naturalWidth>0; });
   });
   await visit('safelift-xr-replay', '/pipeline/?project=safelift-xr', async () => {
-    await page.locator('#title').getByText('동작·센서 입력').waitFor({ timeout: 8000 });
+    await page.waitForFunction(() => document.querySelector('#title')?.textContent?.trim() === '동작·센서 입력');
     await page.locator('#steps button').nth(3).click();
     await page.locator('#media-asset a[href="https://youtu.be/okz89rS0WUM"]').waitFor();
   });
