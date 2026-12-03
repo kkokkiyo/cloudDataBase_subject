@@ -12,6 +12,8 @@ import boto3
 
 METRICS = ("Requests", "4XXError", "5XXError", "Latency")
 DDB_METRICS = ("ConsumedReadCapacityUnits", "ConsumedWriteCapacityUnits")
+CF_METRICS = ("Requests", "4xxErrorRate", "5xxErrorRate", "BytesDownloaded")
+LAMBDA_METRICS = ("Invocations", "Errors", "Duration")
 
 
 def cfn_outputs(client, stack):
@@ -51,6 +53,8 @@ def main():
     p.add_argument("--hours", type=int, default=2)
     p.add_argument("--period", type=int, default=300)
     p.add_argument("--output", default="week14-evidence/metrics.json")
+    p.add_argument("--site-stack", default="portfolio-week12")
+    p.add_argument("--include-cost", action="store_true", help="Make an optional AWS Cost Explorer API call; may incur a small API charge")
     args = p.parse_args()
     if not (1 <= args.hours <= 168):
         p.error("--hours must be 1..168")
@@ -62,6 +66,7 @@ def main():
     cf = session.client("cloudformation")
     cw = session.client("cloudwatch")
     outputs = cfn_outputs(cf, args.stack)
+    site_outputs = cfn_outputs(cf, args.site_stack)
     api_id = outputs.get("AppSyncApiId")
     table_name = outputs.get("GuestbookTable")
     if not api_id or not table_name:
@@ -81,10 +86,15 @@ def main():
         "period_seconds": args.period,
         "metrics": {},
         "dynamodb": {},
+        "cloudfront": {},
+        "lambda": {},
+        "api_gateway": {},
+        "cost_explorer": None,
         "notes": [
             "Requests/4XXError/5XXError are CloudWatch API-level values, not all GraphQL logical errors.",
             "Data may not be present immediately after a test and is recorded as null, not zero.",
-            "Run the test before deleting the stack. Screenshots must be captured separately in the AWS Console.",
+            "Per user instruction DO NOT DELETE AWS resources. Capture real console screenshots separately.",
+            "The GitHub CI screenshots are local previews and do not establish live AWS service operations.",
         ],
     }
     for name in METRICS:
@@ -99,6 +109,51 @@ def main():
             start, end, args.period, "Sum"
         )
 
+    # CloudFront metrics are globally recorded in us-east-1 with Region=Global.
+    distribution = site_outputs.get("DistributionId")
+    if distribution:
+        cf_cw = session.client("cloudwatch", region_name="us-east-1")
+        dims = [{"Name": "DistributionId", "Value": distribution}, {"Name": "Region", "Value": "Global"}]
+        for name in CF_METRICS:
+            report["cloudfront"][name] = metric(cf_cw, "AWS/CloudFront", name, dims,
+                                                 start, end, args.period,
+                                                 "Average" if "ErrorRate" in name else "Sum")
+        report["cloudfront"]["distribution_id"] = distribution
+
+    lambda_name = outputs.get("LambdaName")
+    if lambda_name:
+        for name in LAMBDA_METRICS:
+            report["lambda"][name] = metric(cw, "AWS/Lambda", name,
+                [{"Name": "FunctionName", "Value": lambda_name}],
+                start, end, args.period, "Average" if name=="Duration" else "Sum")
+        report["lambda"]["function_name"] = lambda_name
+
+    http_api_id = outputs.get("HttpApiId")
+    if http_api_id:
+        for name in ("Count", "4xx", "5xx", "Latency"):
+            report["api_gateway"][name] = metric(cw, "AWS/ApiGateway", name,
+                [{"Name": "ApiId", "Value": http_api_id}],
+                start, end, args.period, "Average" if name=="Latency" else "Sum")
+        report["api_gateway"]["api_id"] = http_api_id
+
+    if args.include_cost:
+        # AWS Cost Explorer API has its own pay-per-request pricing.
+        ce = session.client("ce", region_name="us-east-1")
+        since = (end-dt.timedelta(days=7)).date().isoformat()
+        until = (end.date()+dt.timedelta(days=1)).isoformat()
+        try:
+            response = ce.get_cost_and_usage(
+                TimePeriod={"Start": since, "End": until},
+                Granularity="DAILY",
+                Metrics=["UnblendedCost"],
+                GroupBy=[{"Type": "DIMENSION", "Key": "SERVICE"}])
+            report["cost_explorer"] = {"from":since,"to_exclusive":until,
+                "source":"Actual Cost Explorer API; billing data may lag",
+                "results":response.get("ResultsByTime",[])}
+        except Exception as exc:
+            report["cost_explorer"] = {"error":type(exc).__name__,
+                    "note":"Cost Explorer permission or availability issue; no cost assumed"}
+ 
     requests = report["metrics"]["Requests"]["value"]
     bad = report["metrics"]["4XXError"]["value"]
     server = report["metrics"]["5XXError"]["value"]
