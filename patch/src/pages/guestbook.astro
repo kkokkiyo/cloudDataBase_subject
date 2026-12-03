@@ -30,23 +30,25 @@ import Base from '../layouts/Base.astro';
     'use strict';
     const el = id => document.getElementById(id);
     let settings;
-    const query = 'query RecentEntries($limit: Int) { listGuestbookEntries(limit: $limit) { entryId name message createdAt } }';
-    const mutation = 'mutation AddEntry($name: String!, $message: String!) { addGuestbookEntry(name: $name, message: $message) { entryId name message createdAt } }';
-    async function api(query, variables) {
-      if(!settings?.appSyncApiUrl || !settings?.appSyncApiKey) throw new Error('AppSync 연결 설정이 없습니다.');
-      const response = await fetch(settings.appSyncApiUrl, {
-        method:'POST',headers:{'Content-Type':'application/json','x-api-key':settings.appSyncApiKey},
-        body:JSON.stringify({query,variables})
-      });
-      if(!response.ok) throw new Error('GraphQL HTTP '+response.status);
+    async function api(method, entry) {
+      if (!settings?.projectApiUrl) throw new Error('방명록 API 연결 설정이 없습니다.');
+      const url = new URL('guestbook', settings.projectApiUrl.replace(/\/?$/, '/'));
+      if (method === 'GET') url.searchParams.set('limit', '20');
+      const options = { method, cache: 'no-store' };
+      if (entry) {
+        options.headers = { 'Content-Type': 'application/json' };
+        options.body = JSON.stringify(entry);
+      }
+      const response = await fetch(url, options);
+      if (!response.ok) throw new Error('방명록 API HTTP ' + response.status);
       const result = await response.json();
-      if(result.errors?.length) throw new Error(result.errors.map(e=>e.message).join('; '));
-      return result.data;
+      if (result.errors?.length) throw new Error(result.errors.map(e => e.message).join('; '));
+      return result;
     }
     async function refresh(){
       el('read-status').textContent='글을 불러오는 중입니다.';
       try {
-        const result=await api(query,{limit:20});
+        const result=await api('GET');
         const list=el('entries');list.replaceChildren();
         for(const entry of result.listGuestbookEntries||[]) {
           const li=document.createElement('li');li.className='gb-entry';
@@ -65,7 +67,7 @@ import Base from '../layouts/Base.astro';
       if(!name||name.length>30||!message||message.length>500){el('write-status').textContent='입력 길이를 확인하세요.';return;}
       const button=el('submit-entry');button.disabled=true;el('write-status').textContent='저장하는 중입니다.';
       try{
-        await api(mutation,{name,message});
+        await api('POST',{name,message});
         el('guest-message').value='';el('write-status').textContent='등록되었습니다.';
         await refresh();
       }catch(err){el('write-status').textContent='등록 실패: '+err.message;}
