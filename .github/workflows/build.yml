@@ -21,12 +21,15 @@ jobs:
       - name: Apply Research Atlas and Replay
         run: |
           cp -a coursework/patch/. portfolio/
+          mkdir -p portfolio/public/replay-media/dot-pacman
+          cp portfolio/src/assets/projects/dot-pacman/pacman-detect.png portfolio/public/replay-media/dot-pacman/pacman-detect.png
+          cp portfolio/src/assets/projects/dot-pacman/pacman-dotpad.png portfolio/public/replay-media/dot-pacman/pacman-dotpad.png
           python3 - <<'PY'
           import json
           from pathlib import Path
           path=Path('portfolio/src/data/site.json')
           site=json.loads(path.read_text(encoding='utf-8'))
-          for link in reversed([{'label':'Atlas','href':'/atlas/'},{'label':'Replay','href':'/pipeline/'},{'label':'Guestbook','href':'/guestbook/'}]):
+          for link in reversed([{'label':'Atlas','href':'/atlas/'},{'label':'Replay','href':'/pipeline/'},{'label':'Journey','href':'/research/'},{'label':'Contact','href':'/contact/'},{'label':'Guestbook','href':'/guestbook/'}]):
             if not any(i.get('href')==link['href'] for i in site['nav']):
               site['nav'].insert(1,link)
           path.write_text(json.dumps(site,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
@@ -48,6 +51,9 @@ jobs:
           test -s portfolio/dist/atlas/index.html
           test -s portfolio/dist/pipeline/index.html
           test -s portfolio/dist/guestbook/index.html
+          test -s portfolio/dist/contact/index.html
+          test -s portfolio/dist/replay-media/dot-pacman/pacman-detect.png
+          test -s portfolio/dist/replay-media/dot-pacman/pacman-dotpad.png
           test -s portfolio/dist/data/portfolio.json
       - name: Validate Week13 Python + CloudFormation
         run: |
