@@ -76,6 +76,7 @@ jobs:
       - name: Validate Week14 monitoring and cleanup script syntax
         run: |
           python3 -m py_compile coursework/infra/monitor-week14.py
+          python3 -m py_compile coursework/infra/capture-aws-evidence.py
           bash -n coursework/infra/delete-week14.sh
       - name: Capture actual local build preview images (NOT AWS console evidence)
         continue-on-error: true
