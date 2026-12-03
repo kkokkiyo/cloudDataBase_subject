@@ -100,6 +100,8 @@ jobs:
             status=$(curl -L -sS -o /dev/null --connect-timeout 8 --max-time 18 -w '%{http_code}' "https://d6oennms0h6ql.cloudfront.net$path") || status="network_error"
             printf '%s %s\n' "$path" "$status" >> coursework/ci-evidence/public-cloudfront-status.txt
           done
+          echo 'Anonymous CloudFront response status (not authenticated AWS validation):'
+          cat coursework/ci-evidence/public-cloudfront-status.txt
       - name: Upload preview screenshots and public status evidence
         if: always()
         uses: actions/upload-artifact@v7
