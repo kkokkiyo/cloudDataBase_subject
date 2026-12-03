@@ -389,6 +389,8 @@ Outputs:
     Value: !Ref Guestbook
   LambdaName:
     Value: !Ref ReadLambda
+  HttpApiId:
+    Value: !Ref HttpApi
   ApiUrl:
     Value: !GetAtt HttpApi.ApiEndpoint
   AppSyncApiUrl:
