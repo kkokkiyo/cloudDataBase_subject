@@ -44,15 +44,12 @@ out=json.loads(os.environ["OUT"])["Stacks"][0]["Outputs"]
 values={x["OutputKey"]:x["OutputValue"] for x in out}
 pathlib.Path(os.environ.get("DIST_DIR","dist"),"data").mkdir(parents=True,exist_ok=True)
 config={"projectApiUrl":values["ApiUrl"],"appSyncApiUrl":values["AppSyncApiUrl"]}
-if os.environ.get("PUBLISH_GUESTBOOK_KEY")=="yes":
-    import subprocess
-    res=subprocess.check_output(["aws","appsync","list-api-keys","--api-id",values["AppSyncApiId"],"--region","ap-northeast-2","--output","json"])
-    keys=json.loads(res)["apiKeys"]
-    if not keys:raise RuntimeError("No AppSync key")
-    config["appSyncApiKey"]=keys[0]["id"]
-    print("WARNING: publishing the API key makes anonymous guestbook writes possible. Disable after grading.")
-else:
-    print("Guestbook writing disabled (set PUBLISH_GUESTBOOK_KEY=yes to enable for course demo).")
+import subprocess
+res=subprocess.check_output(["aws","appsync","list-api-keys","--api-id",values["AppSyncApiId"],"--region","ap-northeast-2","--output","json"])
+keys=json.loads(res)["apiKeys"]
+if not keys: raise RuntimeError("No AppSync API key for public guestbook")
+config["appSyncApiKey"]=keys[0]["id"]
+print("Public coursework API key added to runtime config for direct browser-to-AppSync calls; delete the API after assessment.")
 p=pathlib.Path(os.environ.get("DIST_DIR","dist"))/"data"/"runtime-config.json"
 p.write_text(json.dumps(config,ensure_ascii=False),encoding="utf-8")
 print("Generated runtime config: "+str(p))
