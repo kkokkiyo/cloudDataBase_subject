@@ -33,6 +33,19 @@ jobs:
             if not any(i.get('href')==link['href'] for i in site['nav']):
               site['nav'].insert(1,link)
           path.write_text(json.dumps(site,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          # Keep the original /research/ timeline but label it according to S04.
+          for item in site['nav']:
+            if item.get('href')=='/research/':
+              item['label']='Journey'
+          home_path=Path('portfolio/src/data/home.json')
+          home=json.loads(home_path.read_text(encoding='utf-8'))
+          for button in reversed([
+            {'label':'Research Atlas','href':'/atlas/','primary':False},
+            {'label':'Pipeline Replay','href':'/pipeline/','primary':False}
+          ]):
+            if not any(b.get('href')==button['href'] for b in home.get('buttons',[])):
+              home['buttons'].insert(1,button)
+          home_path.write_text(json.dumps(home,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
           PY
       - uses: actions/setup-node@v7
         with:
