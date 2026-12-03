@@ -169,12 +169,22 @@ Resources:
   StepsRoute:
     Type: AWS::ApiGatewayV2::Route
     Properties: {ApiId: !Ref HttpApi, RouteKey: 'GET /projects/{projectId}/pipeline', Target: !Sub 'integrations/${HttpIntegration}'}
+  HttpAccessLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/apigateway/${AWS::StackName}-http-access'
+      RetentionInDays: 14
   DefaultStage:
     Type: AWS::ApiGatewayV2::Stage
     Properties:
       ApiId: !Ref HttpApi
       StageName: $default
       AutoDeploy: true
+      AccessLogSettings:
+        DestinationArn: !GetAtt HttpAccessLogGroup.Arn
+        Format: '{"requestId":"$context.requestId","routeKey":"$context.routeKey","status":"$context.status","responseLatency":"$context.responseLatency","integrationError":"$context.integrationErrorMessage"}'
+      DefaultRouteSettings:
+        DetailedMetricsEnabled: true
   LambdaInvoke:
     Type: AWS::Lambda::Permission
     Properties:
@@ -182,12 +192,33 @@ Resources:
       FunctionName: !Ref ReadLambda
       Principal: apigateway.amazonaws.com
       SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*/GET/*'
+  AppSyncCloudWatchRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: appsync.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: GuestbookErrorLogs
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogGroup, logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/appsync/apis/*'
   GuestbookApi:
     Type: AWS::AppSync::GraphQLApi
     Properties:
       Name: !Sub '${AWS::StackName}-guestbook'
       AuthenticationType: API_KEY
       XrayEnabled: false
+      LogConfig:
+        CloudWatchLogsRoleArn: !GetAtt AppSyncCloudWatchRole.Arn
+        FieldLogLevel: ERROR
+        ExcludeVerboseContent: true
   GuestbookKey:
     Type: AWS::AppSync::ApiKey
     Properties:
@@ -301,6 +332,50 @@ Resources:
         }
       ResponseMappingTemplate: |
         $util.toJson($ctx.result.items)
+  OperationsDashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Sub '${AWS::StackName}-operations'
+      DashboardBody: !Sub |
+        {
+          "widgets": [
+            {
+              "type": "metric", "x": 0, "y": 0, "width": 12, "height": 6,
+              "properties": {
+                "title": "AppSync guestbook request and error counts",
+                "region": "${AWS::Region}", "stat": "Sum", "period": 300,
+                "metrics": [
+                  ["AWS/AppSync", "Requests", "GraphQLAPIId", "${GuestbookApi.ApiId}"],
+                  ["AWS/AppSync", "4XXError", "GraphQLAPIId", "${GuestbookApi.ApiId}"],
+                  ["AWS/AppSync", "5XXError", "GraphQLAPIId", "${GuestbookApi.ApiId}"]
+                ]
+              }
+            },
+            {
+              "type": "metric", "x": 12, "y": 0, "width": 12, "height": 6,
+              "properties": {
+                "title": "Lambda invocations, errors, duration",
+                "region": "${AWS::Region}", "period": 300,
+                "metrics": [
+                  ["AWS/Lambda", "Invocations", "FunctionName", "${ReadLambda}", {"stat":"Sum"}],
+                  ["AWS/Lambda", "Errors", "FunctionName", "${ReadLambda}", {"stat":"Sum"}],
+                  ["AWS/Lambda", "Duration", "FunctionName", "${ReadLambda}", {"stat":"Average"}]
+                ]
+              }
+            },
+            {
+              "type": "metric", "x": 0, "y": 6, "width": 12, "height": 6,
+              "properties": {
+                "title": "Guestbook read/write capacity",
+                "region": "${AWS::Region}", "period": 300, "stat": "Sum",
+                "metrics": [
+                  ["AWS/DynamoDB", "ConsumedReadCapacityUnits", "TableName", "${Guestbook}"],
+                  ["AWS/DynamoDB", "ConsumedWriteCapacityUnits", "TableName", "${Guestbook}"]
+                ]
+              }
+            }
+          ]
+        }
 Outputs:
   ProjectsTable:
     Value: !Ref Projects
@@ -320,3 +395,7 @@ Outputs:
     Value: !GetAtt GuestbookApi.GraphQLUrl
   AppSyncApiId:
     Value: !GetAtt GuestbookApi.ApiId
+  DashboardName:
+    Value: !Ref OperationsDashboard
+  HttpAccessLogGroup:
+    Value: !Ref HttpAccessLogGroup
