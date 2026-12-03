@@ -19,6 +19,13 @@ async function visit(name, route, test) {
 try {
   await visit('home', '/', async () => {
     await page.getByRole('link', { name: 'Research Atlas' }).first().waitFor();
+    const contactLinks = page.locator('nav a[href="/contact/"]');
+    await contactLinks.first().waitFor({ timeout: 8000 });
+    if (await contactLinks.count() < 1) throw new Error('Contact missing from main navigation');
+    await contactLinks.first().click();
+    await page.waitForURL('**/contact/');
+    await page.getByRole('link', { name: 'Resume / CV' }).waitFor();
+    await page.goto(root + '/', { waitUntil: 'domcontentloaded' });
   });
   await visit('atlas', '/atlas/', async () => {
     await page.waitForFunction(() => document.querySelector('#count')?.textContent?.trim() === '(3)', { timeout: 8000 });
