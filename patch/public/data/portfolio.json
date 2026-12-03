@@ -97,7 +97,8 @@
         "title": "객체 인식",
         "description": "YOLO로 팩맨과 유령 등 객체의 위치를 검출",
         "input_summary": "분석 이미지",
-        "output_summary": "객체 종류·좌표"
+        "output_summary": "객체 종류·좌표",
+        "media_key": "replay-media/dot-pacman/pacman-detect.png"
       },
       {
         "step_no": 3,
@@ -111,7 +112,8 @@
         "title": "Dot Pad 촉각 표현",
         "description": "구조화된 상태를 60×40 핀 기반 기호와 미로로 표현",
         "input_summary": "게임 상태",
-        "output_summary": "촉각 출력 프리뷰"
+        "output_summary": "촉각 출력 프리뷰",
+        "media_key": "replay-media/dot-pacman/pacman-dotpad.png"
       }
     ],
     "safelift-xr": [
@@ -141,7 +143,8 @@
         "title": "XR·리포트 피드백",
         "description": "Unity XR 아바타와 음성 안내 및 운동 후 리포트 제공",
         "input_summary": "자세 판정",
-        "output_summary": "아바타·음성"
+        "output_summary": "아바타·음성",
+        "demo_url": "https://youtu.be/okz89rS0WUM"
       }
     ]
   }
