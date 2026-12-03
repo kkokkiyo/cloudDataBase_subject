@@ -61,6 +61,43 @@ const renderedLogs = await Promise.all(logs.map(async (log) => ({ log, Body: (aw
       </section>
     )}
 
+    {['dot-pacman', 'safelift-xr', 'lg-aimers'].includes(project.id) && (
+      <section id="aws-project-metadata" data-project-id={project.id} class="mt-6 rounded-xl border border-zinc-200 p-5 text-sm dark:border-zinc-800">
+        <h2 class="text-base font-semibold">AWS 프로젝트 데이터 연결</h2>
+        <p id="aws-project-status" class="mt-2 text-zinc-500">DynamoDB 조회 확인 중</p>
+        <dl id="aws-project-fields" class="mt-3 grid gap-2 sm:grid-cols-[6rem_1fr]" hidden>
+          <dt class="font-semibold">분야</dt><dd id="aws-project-field"></dd>
+          <dt class="font-semibold">담당 역할</dt><dd id="aws-project-role"></dd>
+          <dt class="font-semibold">진행 기간</dt><dd id="aws-project-period"></dd>
+        </dl>
+      </section>
+    )}
+    <script is:inline>
+      (() => {
+        const area=document.getElementById('aws-project-metadata');
+        if(!area)return;
+        const id=area.dataset.projectId;
+        const status=document.getElementById('aws-project-status');
+        (async()=>{
+          try{
+            const config=await fetch('/data/runtime-config.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Not configured');return r.json();});
+            if(!config.projectApiUrl)throw Error('Missing API');
+            const endpoint=config.projectApiUrl.replace(/\/$/,'')+'/projects/'+encodeURIComponent(id);
+            const response=await fetch(endpoint,{cache:'no-store'});
+            if(!response.ok)throw Error('HTTP '+response.status);
+            const json=await response.json();
+            const record=json.project;
+            if(!record || record.project_id!==id)throw Error('Project mismatch');
+            document.getElementById('aws-project-field').textContent=record.field||'';
+            document.getElementById('aws-project-role').textContent=record.role||'';
+            document.getElementById('aws-project-period').textContent=record.period||'';
+            document.getElementById('aws-project-fields').hidden=false;
+            status.textContent='AWS API Gateway → Lambda → DynamoDB 조회 성공';
+          }catch(e){status.textContent='정적 프로젝트 페이지 (AWS API 연결 전 또는 오류)';}
+        })();
+      })();
+    </script>
+
     <div class="mt-10"><Prose><Content components={mdxComponents} /></Prose></div>
 
     {
