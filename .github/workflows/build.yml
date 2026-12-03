@@ -95,6 +95,10 @@ jobs:
           npm install --no-save --package-lock=false --prefix coursework playwright@1.56.1
           ./coursework/node_modules/.bin/playwright install chromium --with-deps
           node coursework/ci/capture-preview.mjs
+      - name: Capture anonymous published CloudFront browser screenshots
+        continue-on-error: true
+        run: |
+          node coursework/ci/capture-public-cloudfront.mjs
       - name: Check existing public CloudFront URL (HTTP status only)
         if: always()
         continue-on-error: true
