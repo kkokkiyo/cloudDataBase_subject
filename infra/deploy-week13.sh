@@ -18,6 +18,22 @@ aws cloudformation deploy --region "$REGION" --stack-name "$STACK" \
   --capabilities CAPABILITY_IAM \
   --parameter-overrides CloudFrontOrigin="$CF_URL" \
   --no-fail-on-empty-changeset
+# Keep the deployed Lambda byte-for-byte aligned with the offline tested handler.py
+LAMBDA_NAME=$(aws cloudformation describe-stacks --region "$REGION" --stack-name "$STACK" \
+  --query "Stacks[0].Outputs[?OutputKey=='LambdaName'].OutputValue | [0]" --output text)
+TMP_LAMBDA_ZIP=$(mktemp /tmp/portfolio-lambda-XXXXXX.zip)
+export TMP_LAMBDA_ZIP
+trap 'rm -f "$TMP_LAMBDA_ZIP"' EXIT
+python3 - <<'PY'
+import os,zipfile
+with zipfile.ZipFile(os.environ["TMP_LAMBDA_ZIP"],"w",compression=zipfile.ZIP_DEFLATED) as z:
+    z.write("backend/handler.py",arcname="index.py")
+PY
+aws lambda update-function-code --region "$REGION" --function-name "$LAMBDA_NAME" \
+  --zip-file "fileb://$TMP_LAMBDA_ZIP" \
+  --query '{FunctionName:FunctionName,CodeSha256:CodeSha256,LastUpdateStatus:LastUpdateStatus}' --output json
+aws lambda wait function-updated --region "$REGION" --function-name "$LAMBDA_NAME"
+echo "Tested Lambda source deployed: backend/handler.py"
 echo "Seeding project / relation / replay records."
 python3 backend/seed.py --stack "$STACK" --region "$REGION"
 OUT=$(aws cloudformation describe-stacks --region "$REGION" --stack-name "$STACK" --output json)
