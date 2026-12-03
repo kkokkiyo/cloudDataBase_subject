@@ -77,6 +77,34 @@ jobs:
         run: |
           python3 -m py_compile coursework/infra/monitor-week14.py
           bash -n coursework/infra/delete-week14.sh
+      - name: Capture actual local build preview images (NOT AWS console evidence)
+        continue-on-error: true
+        run: |
+          mkdir -p coursework/ci-evidence
+          printf 'GitHub SHA: %s\nUTC: %s\nOrigin: local GitHub Actions preview, NOT deployed AWS\n' "${GITHUB_SHA}" "$(date -u +%FT%TZ)" > coursework/ci-evidence/provenance.txt
+          python3 -m http.server 4173 --directory portfolio/dist > coursework/ci-evidence/preview-server.log 2>&1 &
+          sleep 2
+          npx --yes playwright@1.56.1 install chromium --with-deps
+          for page in atlas pipeline research contact guestbook; do
+            npx --yes playwright@1.56.1 screenshot --browser chromium --viewport-size="1280,900" --wait-for-timeout=1400 --full-page "http://127.0.0.1:4173/$page/" "coursework/ci-evidence/ci-preview-$page.png"
+          done
+      - name: Check existing public CloudFront URL (HTTP status only)
+        if: always()
+        continue-on-error: true
+        run: |
+          mkdir -p coursework/ci-evidence
+          for path in / /atlas/ /pipeline/ /research/ /contact/ /guestbook/; do
+            status=$(curl -L -sS -o /dev/null --connect-timeout 8 --max-time 18 -w '%{http_code}' "https://d6oennms0h6ql.cloudfront.net$path") || status="network_error"
+            printf '%s %s\n' "$path" "$status" >> coursework/ci-evidence/public-cloudfront-status.txt
+          done
+      - name: Upload preview screenshots and public status evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: portfolio-ci-evidence
+          path: coursework/ci-evidence/
+          if-no-files-found: warn
+          retention-days: 90
       - name: Upload deployable artifact
         uses: actions/upload-artifact@v7
         with:
