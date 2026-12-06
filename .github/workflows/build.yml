@@ -36,11 +36,11 @@ jobs:
           for link in reversed([{'label':'Atlas','href':'/atlas/'},{'label':'Replay','href':'/pipeline/'},{'label':'Journey','href':'/research/'},{'label':'Contact','href':'/contact/'},{'label':'Guestbook','href':'/guestbook/'}]):
             if not any(i.get('href')==link['href'] for i in site['nav']):
               site['nav'].insert(1,link)
-          path.write_text(json.dumps(site,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
           # Keep the original /research/ timeline but label it according to S04.
           for item in site['nav']:
             if item.get('href')=='/research/':
               item['label']='Journey'
+          path.write_text(json.dumps(site,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
           home_path=Path('portfolio/src/data/home.json')
           home=json.loads(home_path.read_text(encoding='utf-8'))
           for button in reversed([
@@ -74,6 +74,8 @@ jobs:
           test -s portfolio/dist/replay-media/dot-pacman/pacman-detect.png
           test -s portfolio/dist/replay-media/dot-pacman/pacman-dotpad.png
           test -s portfolio/dist/data/portfolio.json
+          test -s portfolio/dist/project-media/project-details.js
+          grep -q data-course-project-details portfolio/dist/projects/dot-pacman/index.html
       - name: Validate Week13 Python + CloudFormation
         run: |
           python3 -m pip install boto3 cfn-lint
