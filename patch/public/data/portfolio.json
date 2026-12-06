@@ -144,7 +144,7 @@
         "description": "Unity XR 아바타와 음성 안내 및 운동 후 리포트 제공",
         "input_summary": "자세 판정",
         "output_summary": "아바타·음성",
-        "demo_url": "https://youtu.be/okz89rS0WUM"
+        "media_key": "replay-media/safelift-xr/safelift-demo.mp4"
       }
     ]
   }
