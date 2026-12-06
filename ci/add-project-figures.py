@@ -1,5 +1,7 @@
 """Add project figures to the AWS coursework build of the upstream portfolio."""
 import argparse
+from html import escape
+import json
 from pathlib import Path
 
 
@@ -26,6 +28,34 @@ FIGURES = {
 }
 
 
+def add_project_details(dist):
+    data = json.loads((dist / "data" / "portfolio.json").read_text(encoding="utf-8"))
+    for project in data["projects"]:
+        slug = project["project_id"]
+        page = dist / "projects" / slug / "index.html"
+        html = page.read_text(encoding="utf-8")
+        if "data-course-project-details" in html:
+            continue
+        article = html.index("<article", html.index("<main"))
+        insertion = html.index("</h1>", article) + len("</h1>")
+        panel = f"""
+    <section class="my-6 rounded-xl border p-5" data-course-project-details="{escape(slug, quote=True)}"
+             aria-labelledby="project-db-heading">
+      <h2 id="project-db-heading">프로젝트 개요</h2>
+      <p role="status" data-project-status>프로젝트 데이터 조회 중</p>
+      <dl hidden data-project-record>
+        <dt>프로젝트</dt><dd data-project-field="title"></dd>
+        <dt>분야</dt><dd data-project-field="field"></dd>
+        <dt>기간</dt><dd data-project-field="period"></dd>
+        <dt>목표</dt><dd data-project-field="summary"></dd>
+        <dt>담당 역할</dt><dd data-project-field="role"></dd>
+      </dl>
+    </section>
+    <script type="module" src="/project-media/project-details.js"></script>
+"""
+        page.write_text(html[:insertion] + panel + html[insertion:], encoding="utf-8")
+
+
 def add_figures(dist):
     for slug, figure in FIGURES.items():
         page = dist / "projects" / slug / "index.html"
@@ -42,4 +72,6 @@ def add_figures(dist):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dist", type=Path)
-    add_figures(parser.parse_args().dist)
+    arguments = parser.parse_args()
+    add_figures(arguments.dist)
+    add_project_details(arguments.dist)
