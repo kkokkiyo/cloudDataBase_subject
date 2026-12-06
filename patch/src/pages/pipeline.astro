@@ -33,15 +33,26 @@ import Base from '../layouts/Base.astro';
         const media=$('media-asset');media.replaceChildren();media.hidden=true;
         const key=String(s.media_key||'');
         if(key.startsWith('replay-media/') && /^[a-zA-Z0-9/_\\.\\-]+$/.test(key) && !key.includes('..')){
-          const img=document.createElement('img');img.src='/'+key;img.alt=select.value==='dot-pacman'?(s.step_no===2?'원본 Dot Pacman 객체 인식 결과 이미지':'원본 Dot Pacman 촉각 렌더링 이미지'):s.title;
-          img.loading='lazy';media.append(img);media.hidden=false;
-          $('media-caption').textContent='기존 프로젝트에서 확보한 실제 이미지 · CloudFront를 통한 S3 미디어 제공';
-        } else if(select.value==='safelift-xr' && s.step_no===4){
-          const a=document.createElement('a');a.href='https://youtu.be/okz89rS0WUM';a.target='_blank';a.rel='noopener noreferrer';a.textContent='SafeLift XR 기존 시연 영상 열기 (YouTube)';
-          media.append(a);media.hidden=false;
-          $('media-caption').textContent='외부 공개 데모 영상 링크 · S3 저장 영상은 아님';
+          const isVideo=key.endsWith('.mp4');
+          const asset=document.createElement(isVideo?'video':'img');
+          if(isVideo){
+            asset.controls=true;
+            asset.preload='metadata';
+            asset.poster='/project-media/safelift-demo.webp';
+            asset.setAttribute('aria-label',s.title+' 시연 영상');
+          }else{
+            asset.alt=s.title;
+            asset.loading='lazy';
+          }
+          asset.addEventListener('error',()=>{
+            if(media.contains(asset)) $('media-caption').textContent='이 단계의 미디어를 불러올 수 없습니다.';
+          });
+          asset.src='/'+key;
+          media.append(asset);
+          media.hidden=false;
+          $('media-caption').textContent='CloudFront를 통한 S3 미디어 제공';
         } else {
-          $('media-caption').textContent='해당 단계의 별도 이미지가 없어 처리 흐름 개념도를 표시합니다.';
+          $('media-caption').textContent='해당 단계의 별도 미디어가 없어 처리 흐름 개념도를 표시합니다.';
         }
 
       }
@@ -52,15 +63,15 @@ import Base from '../layouts/Base.astro';
         items=(dataset.pipeline[select.value]||[]).slice().sort((a,b)=>a.step_no-b.step_no);
         try{
           const cfg=await fetch('/data/runtime-config.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Not configured');return r.json();});
-          if(cfg.projectApiUrl){
-            const url=cfg.projectApiUrl.replace(/\/$/,'')+'/projects/'+encodeURIComponent(select.value)+'/pipeline';
-            const response=await fetch(url);
-            if(!response.ok)throw Error('Pipeline HTTP '+response.status);
-            const payload=await response.json();
-            if(requestId!==changeId)return;
-            if(Array.isArray(payload.steps)&&payload.steps.length) items=payload.steps.sort((a,b)=>a.step_no-b.step_no);
-            $('source-status').textContent='AWS DynamoDB API 데이터';
-          }
+          if(!cfg.projectApiUrl)throw Error('Not configured');
+          const url=cfg.projectApiUrl.replace(/\/$/,'')+'/projects/'+encodeURIComponent(select.value)+'/pipeline';
+          const response=await fetch(url);
+          if(!response.ok)throw Error('Pipeline HTTP '+response.status);
+          const payload=await response.json();
+          if(requestId!==changeId)return;
+          if(!Array.isArray(payload.steps)||!payload.steps.length)throw Error('No stored replay steps');
+          items=payload.steps.slice().sort((a,b)=>a.step_no-b.step_no);
+          $('source-status').textContent='AWS DynamoDB API 데이터';
         }catch(e){
           if(requestId!==changeId)return;
           $('source-status').textContent='정적 시연 데이터 (AWS API 미연결 또는 오류)';
@@ -80,7 +91,7 @@ import Base from '../layouts/Base.astro';
     .pipeline-steps{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:0;margin:0 0 26px}.pipeline-steps button{width:100%;text-align:left;min-height:80px;font:inherit;font-size:.83rem;color:#405b79;border:1px solid #d8e3ee;background:#f6f9fd;border-radius:10px;padding:12px;cursor:pointer}.pipeline-steps button[aria-current=step]{border:2px solid #3477b9;background:#eaf3ff;color:#235e96;font-weight:760}
     .pipeline-content{display:grid;grid-template-columns:1.25fr 1fr;gap:22px;align-items:center}.pipeline-diagram{margin:0;border-radius:12px;padding:22px;background:#112744;color:#e9f4ff;min-height:270px;display:flex;flex-direction:column;justify-content:space-between}.pipeline-diagram figcaption,.pipeline-diagram p{color:#9cb9d9;font-size:.72rem}.pipeline-diagram p{text-align:right}
     .pipeline-flow{display:flex;justify-content:space-around;align-items:center;gap:7px}.pipeline-flow span{padding:14px 7px;border-radius:8px;border:1px solid #5e91c7;background:#21416c;max-width:34%;font-size:.78rem;overflow-wrap:anywhere;text-align:center}
-    .pipeline-media{text-align:center;max-height:240px;overflow:hidden;margin-top:8px}.pipeline-media img{max-width:100%;max-height:230px;object-fit:contain;margin:auto;border-radius:7px}.pipeline-media a{display:inline-block;padding:15px;color:#ecf6ff;text-decoration:underline}.pipeline-data-status{font-size:.79rem;color:#62819e;margin-top:16px}
+    .pipeline-media{text-align:center;max-height:240px;overflow:hidden;margin-top:8px}.pipeline-media :is(img,video){max-width:100%;max-height:230px;object-fit:contain;margin:auto;border-radius:7px}.pipeline-media a{display:inline-block;padding:15px;color:#ecf6ff;text-decoration:underline}.pipeline-data-status{font-size:.79rem;color:#62819e;margin-top:16px}
     .pipeline-details h2{font-size:1.25rem;font-weight:770;margin:6px 0 12px}.pipeline-details>p:not(.eyebrow){color:#6a7d94;font-size:.9rem;line-height:1.7}.pipeline-details dl{display:grid;grid-template-columns:3rem 1fr;gap:12px;font-size:.84rem;margin-top:18px}.pipeline-details dt{color:#3674af;font-weight:750}.pipeline-details dd{margin:0;color:#627991}
     .pipeline-actions{display:flex;align-items:center;gap:10px;margin-top:28px}.pipeline-actions button{border:1px solid #aec7e1;padding:10px 20px;border-radius:8px;background:transparent;font:inherit}.pipeline-actions button:disabled{opacity:.3}.pipeline-actions #next{background:#2465a6;color:#fff}.pipeline-actions a{margin-left:auto;font-size:.84rem;color:#2366a7}
     @media(max-width:730px){.pipeline-steps{grid-template-columns:1fr 1fr}.pipeline-content{grid-template-columns:1fr}.pipeline-actions{flex-wrap:wrap}.pipeline-actions a{margin-left:0}}
