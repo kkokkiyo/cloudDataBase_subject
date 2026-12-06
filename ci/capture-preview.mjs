@@ -54,7 +54,7 @@ try {
   await visit('safelift-xr-replay', '/pipeline/?project=safelift-xr', async () => {
     await page.waitForFunction(() => document.querySelector('#title')?.textContent?.trim() === '동작·센서 입력');
     await page.locator('#steps button').nth(3).click();
-    await page.locator('#media-asset a[href="https://youtu.be/okz89rS0WUM"]').waitFor();
+    await page.locator('#media-asset video[src="/replay-media/safelift-xr/safelift-demo.mp4"]').waitFor();
   });
   await visit('journey', '/research/', async () => {
     await page.locator('h1').first().waitFor();
