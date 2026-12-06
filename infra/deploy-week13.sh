@@ -11,6 +11,17 @@ if [[ ! -d "$DIST_DIR" ]]; then
   echo "Missing build output directory: $DIST_DIR" >&2
   exit 1
 fi
+if [[ -n "${SAFELIFT_DEMO_FILE:-}" ]]; then
+  if [[ ! -s "$SAFELIFT_DEMO_FILE" || "$SAFELIFT_DEMO_FILE" != *.mp4 ]]; then
+    echo "SAFELIFT_DEMO_FILE must point to a non-empty MP4 video." >&2
+    exit 1
+  fi
+  media_target="$DIST_DIR/replay-media/safelift-xr/safelift-demo.mp4"
+  mkdir -p "$(dirname "$media_target")"
+  if [[ ! "$SAFELIFT_DEMO_FILE" -ef "$media_target" ]]; then
+    cp "$SAFELIFT_DEMO_FILE" "$media_target"
+  fi
+fi
 aws sts get-caller-identity >/dev/null
 echo "Deploying stack $STACK to $REGION. Review AWS pricing before proceeding."
 aws cloudformation deploy --region "$REGION" --stack-name "$STACK" \
